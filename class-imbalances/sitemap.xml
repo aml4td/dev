@@ -2,7 +2,7 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url>
     <loc>https://dev.aml4td.org/class-imbalances/index.html</loc>
-    <lastmod>2026-12-27T21:28:52.785Z</lastmod>
+    <lastmod>2026-12-28T16:09:05.765Z</lastmod>
   </url>
   <url>
     <loc>https://dev.aml4td.org/class-imbalances/chapters/news.html</loc>
@@ -10,7 +10,7 @@
   </url>
   <url>
     <loc>https://dev.aml4td.org/class-imbalances/chapters/contributing.html</loc>
-    <lastmod>2026-12-27T21:28:52.770Z</lastmod>
+    <lastmod>2026-12-28T16:09:05.750Z</lastmod>
   </url>
   <url>
     <loc>https://dev.aml4td.org/class-imbalances/chapters/introduction.html</loc>
@@ -70,7 +70,7 @@
   </url>
   <url>
     <loc>https://dev.aml4td.org/class-imbalances/chapters/cls-metrics.html</loc>
-    <lastmod>2026-12-27T21:28:52.769Z</lastmod>
+    <lastmod>2026-12-28T16:09:05.749Z</lastmod>
   </url>
   <url>
     <loc>https://dev.aml4td.org/class-imbalances/chapters/cls-linear.html</loc>
@@ -78,7 +78,7 @@
   </url>
   <url>
     <loc>https://dev.aml4td.org/class-imbalances/chapters/cls-nonlinear.html</loc>
-    <lastmod>2026-12-27T21:28:52.769Z</lastmod>
+    <lastmod>2026-12-28T16:09:05.749Z</lastmod>
   </url>
   <url>
     <loc>https://dev.aml4td.org/class-imbalances/chapters/cls-neural-nets.html</loc>
@@ -86,7 +86,7 @@
   </url>
   <url>
     <loc>https://dev.aml4td.org/class-imbalances/chapters/cls-trees.html</loc>
-    <lastmod>2026-12-27T21:28:52.770Z</lastmod>
+    <lastmod>2026-12-28T16:09:05.750Z</lastmod>
   </url>
   <url>
     <loc>https://dev.aml4td.org/class-imbalances/chapters/cls-ensembles.html</loc>
@@ -94,7 +94,7 @@
   </url>
   <url>
     <loc>https://dev.aml4td.org/class-imbalances/chapters/cls-imbalance.html</loc>
-    <lastmod>2026-12-27T22:03:45.734Z</lastmod>
+    <lastmod>2026-12-28T16:09:05.749Z</lastmod>
   </url>
   <url>
     <loc>https://dev.aml4td.org/class-imbalances/chapters/cls-summary.html</loc>

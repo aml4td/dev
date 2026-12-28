@@ -467,7 +467,7 @@ window.Quarto = {
 <main class="content" id="quarto-document-content">
 <div class="dev-preview-banner">
   <strong>Draft preview</strong>
-  <span>branch <code>imbalances</code> at <code>0078dca</code></span>
+  <span>branch <code>imbalances</code> at <code>abb269c</code></span>
   <span>Not the published book —
     <a href="https://aml4td.org">read aml4td.org</a></span>
   <span><a href="https://dev.aml4td.org/">all previews</a></span>
@@ -492,13 +492,20 @@ window.Quarto = {
 </header>
 
 
-<p>When the outcome classes have very different rates of occurrence, we call this a <em>class imbalance</em>. Recalling the Wordle data shown in <a href="cls-metrics.html#sec-cls-distributions" class="quarto-xref"><span>Section 15.1</span></a>, we saw that the rates of correct word identification on the first and second guesses were very low relative to the other class values.</p>
-<p>We’ll focus on two-class problems in this chapter, although most of the tools described here can handle data sets with three or more classes<a href="#fn1" class="footnote-ref" id="fnref1" role="doc-noteref"><sup>1</sup></a>. Imbalances can frequently occur. For example, the rate of hospital laboratory specimens is very low <span class="citation" data-cites="mitani2020highly">(<a href="#ref-mitani2020highly" role="doc-biblioref">Mitani et al. 2020</a>)</span>, as are most rates of infectious diseases and violent crimes.</p>
-<p>This chapter will describe many modeling and statistical issues surrounding imbalances and how they can affect the interpretation of models and their estimates. Imbalances have been discussed at length in the literature and on social media. This chapter also aims to clarify many misconceptions about the “right way” to analyze such data. There is no global solution for modeling rare events, and we emphasize defining the purpose of models based on imbalanced data and choosing methods well suited to that purpose.</p>
+<p>When the outcome classes have especially different rates of occurrence, we call this a <em>class imbalance</em>. Recalling the Wordle data shown in <a href="cls-metrics.html#sec-cls-distributions" class="quarto-xref"><span>Section 15.1</span></a>, we saw that the rates of correct word identification on the first and second guesses were very low relative to the other class values.</p>
+<p>We’ll focus on two-class problems in this chapter, although most of the tools described here can handle data sets with three or more classes<a href="#fn1" class="footnote-ref" id="fnref1" role="doc-noteref"><sup>1</sup></a>. Imbalances can frequently occur. For example, the rate of hospital laboratory specimens is very low <span class="citation" data-cites="mitani2020highly">(<a href="#ref-mitani2020highly" role="doc-biblioref">Mitani et al. 2020</a>)</span>, as are most rates of infectious diseases and violent crimes. Other examples:</p>
+<ul>
+<li><p>In financial fraud detection, fraudulent transactions are a tiny fraction of the total. A widely used credit card dataset has roughly 0.17% positives <span class="citation" data-cites="dalpozzolo2015calibrating">(<a href="#ref-dalpozzolo2015calibrating" role="doc-biblioref">Dal Pozzolo et al. 2015</a>)</span>.</p></li>
+<li><p>For network intrusion detection, malicious traffic is rare compared with benign traffic. Benchmark datasets such as CICIDS2017 try to reflect this <span class="citation" data-cites="sharafaldin2018toward">(<a href="#ref-sharafaldin2018toward" role="doc-biblioref">Sharafaldin, Lashkari, and Ghorbani 2018</a>)</span>.</p></li>
+<li><p>Oil spill detection in satellite radar images is a classic case, since spills are rare compared with normal sea surface <span class="citation" data-cites="kubat1998machine">(<a href="#ref-kubat1998machine" role="doc-biblioref">M. Kubat, Holte, and Matwin 1998</a>)</span>.</p></li>
+<li><p>In online advertising, clicks are rare relative to impressions, so click-through-rate models must handle a heavily skewed target <span class="citation" data-cites="he2014practical">(<a href="#ref-he2014practical" role="doc-biblioref">He et al. 2014</a>)</span>.</p></li>
+<li><p>In text classification, toxic or abusive comments are a small share of online comments, as in the Jigsaw toxic comment challenge <span class="citation" data-cites="jigsaw2018toxic">(<a href="#ref-jigsaw2018toxic" role="doc-biblioref">Jigsaw/Conversation AI 2018</a>)</span>.</p></li>
+</ul>
+<p>This chapter will describe many modeling and statistical issues surrounding imbalances and how they can affect the interpretation of models and their estimates. Imbalances have been discussed at length in the literature. This chapter also aims to clarify many misconceptions about the “right way” to analyze such data. There is no global solution for modeling rare events, and we emphasize defining the purpose of models based on imbalanced data and choosing methods well suited to that purpose.</p>
 <p>First, let’s look at the main dataset used in this chapter.</p>
 <section id="sec-myopia" class="level2" data-number="21.1">
 <h2 data-number="21.1" class="anchored" data-anchor-id="sec-myopia"><span class="header-section-number">21.1</span> Example: Predicting Myopia</h2>
-<p>For demonstration, we’ll use data from the myopia study as described in Section 1.6.6 of <span class="citation" data-cites="hosmer2013applied">Hosmer, Lemeshow, and Sturdivant (<a href="#ref-hosmer2013applied" role="doc-biblioref">2013</a>)</span>. Myopia (i.e., nearsightedness) can be caused by eye shape, genetics, and environmental conditions, including heavy use of computer or television screens. The data are from a medical study running from 1990 to 1995 and contained 302 girls and 316 boys ranging from 5 to 9 years old. These data are from the initial exam and include demographic factors, several physiological eye measurements from an ocular examination, and whether either parent is also myopic. The outcome is determined after a five-year follow-up visit. In this study, 81 (13.1%) of children were nearsighted.</p>
+<p>For demonstration, we’ll use data from the myopia study as described in Section 1.6.6 of <span class="citation" data-cites="hosmer2013applied">Hosmer, Lemeshow, and Sturdivant (<a href="#ref-hosmer2013applied" role="doc-biblioref">2013</a>)</span>. Myopia (i.e., nearsightedness) can be caused by eye shape, genetics, and environmental conditions, including heavy use of computer or television screens. The data are from a medical study running from 1990 to 1995 and contained 302 girls and 316 boys ranging from 5 to 9 years old. These data are from the initial exam and include demographic factors, several physiological eye measurements from an ocular examination, and whether either parent is also myopic. The outcome is determined after a five-year follow-up visit. In this study, 81 (13.1%) of children were nearsighted at follow-up.</p>
 <p>To begin, a 3:1 stratified split was used to partition the data into training and testing sets. Stratification was based on the outcome. This results in a training set of 462 children, only 60 of whom are myopic. For the test set, 21 children out of 156 were myopic. Because the training set and the number of events are small, we used five repeats of 10-fold cross-validation with the same stratification strategy. The repeats will help increase the precision of our resampling statistics.</p>
 <div class="important-box">
 <p>It is critical that the test set reflects the true event rate in the population of interest. While we may change the event rate in the training set during model development, the test set data should be as consistent with reality as possible.</p>
@@ -521,7 +528,7 @@ Figure&nbsp;21.1: Training set rates of myopia by age and sex of the children. T
 </div>
 </div>
 </div>
-<p>The points suggest a slight increase in myopia rates among girls, but this is well within the 90% confidence intervals. Because the points are concentrated in a single age group, it is difficult to determine whether there is an age trend. However, since the slight rate increase for girls is constant from ages six to eight, there is little indication of an interaction between these factors.</p>
+<p>The points suggest a slight increase in myopia rates among girls, but this is well within the 90% confidence intervals. Because the points are concentrated in a single age group, it is difficult to determine whether there is an age trend. However, since the slight rate increase for girls is fairly constant across ages, there is little indication of an interaction between these factors.</p>
 <p>Second, do genetics matter? If neither parent is myopic, the rates for their children are low: 1.8% with 90% confidence interval (0.3%, 5.7%). When <em>both</em> parents have the condition, the rate is 21.6% (CI: 15.4%, 28.8%), indicating a strong signal. The effects of single paternal and maternal genetics are in between, with rates 15.3% and 12.6%.</p>
 <p>The ocular exam yielded five separate eye measurements. <a href="#fig-myopia-splom" class="quarto-xref">Figure&nbsp;<span>21.2</span></a> shows a scatterplot matrix of pairwise relationships, colored by the outcome class. With one exception, there is little to no correlation between predictors. However, axial length and vitreous chamber depth have a strong positive correlation. Additionally, most predictors have fairly symmetric distributions, although the spherical equivalent refraction data exhibit a moderately strong right skew. This predictor also shows some raw separation between the classes.</p>
 <div class="cell" data-layout-align="center">
@@ -532,7 +539,7 @@ Figure&nbsp;21.1: Training set rates of myopia by age and sex of the children. T
 <img src="cls-imbalance_files/figure-html/fig-myopia-splom-1.svg" class="img-fluid quarto-figure quarto-figure-center figure-img" style="width:90.0%">
 </div>
 <figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-myopia-splom-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-Figure&nbsp;21.2: Scatterplot matrix of eye measurements.
+Figure&nbsp;21.2: Scatterplot matrix of eye measurements, colored by class. The diagonal panels are stacked density estimates of each predictor.
 </figcaption>
 </figure>
 </div>
@@ -543,7 +550,7 @@ Figure&nbsp;21.2: Scatterplot matrix of eye measurements.
 <section id="sec-imbalance-math" class="level2" data-number="21.2">
 <h2 data-number="21.2" class="anchored" data-anchor-id="sec-imbalance-math"><span class="header-section-number">21.2</span> Underlying Mathematical Issues</h2>
 <p>Several aspects of class imbalance make it one of the most challenging problems in machine learning.</p>
-<p>First, many performance metrics are not robust to imbalances. Recall that in <a href="cls-metrics.html" class="quarto-xref"><span>Chapter 15</span></a>, we used accuracy as a prime example. For a two-class outcome with an event rate of <span class="math inline">\pi</span>, a model can automatically achieve an accuracy of <span class="math inline">1 - \pi</span> <em>without any predictors</em>, simply by predicting the majority class. This holds for most metrics, icluding the Brier score. The areas under the ROC and PR curves are notably effective in the presence of an imbalance <a href="cls-metrics.html#sec-compare-roc-pr" class="quarto-xref"><span>Section 15.7.5</span></a>, as is the Kappa statistic.</p>
+<p>First, many performance metrics are not robust to imbalances. Recall that in <a href="cls-metrics.html" class="quarto-xref"><span>Chapter 15</span></a>, we used accuracy as a prime example. For a two-class outcome with an event rate of <span class="math inline">\pi</span>, a model can automatically achieve an accuracy of <span class="math inline">1 - \pi</span> <em>without any predictors</em>, simply by predicting the majority class. This holds for most metrics, including the Brier score. The areas under the ROC and PR curves are notably effective in the presence of an imbalance <a href="cls-metrics.html#sec-compare-roc-pr" class="quarto-xref"><span>Section 15.7.5</span></a>, as is the Kappa statistic.</p>
 <p>Second, as one would expect, classes with the most data are most likely to be predicted well. For example, if the minority class is associated with the event of interest, the confidence intervals for specificity will reflect greater certainty (i.e., narrower intervals) than those for sensitivity. Another consequence of one class having most of the training data is that the model may be drawn to patterns in the majority class. This is especially true for high-complexity models (e.g., low bias). To demonstrate, <a href="#fig-myopia-cart" class="quarto-xref">Figure&nbsp;<span>21.3</span></a> shows a simple CART model fit to the myopia training data (using automated cost-complexity pruning). The first split captures most of the training set, since these children are easily predicted to be non-myopic. The remainder of the tree is splitting small amounts of non-myopic data to create pure terminal nodes.</p>
 <div class="cell" data-layout-align="center">
 <div class="cell-output-display">
@@ -559,10 +566,10 @@ Figure&nbsp;21.3: A CART fit to the myopia training set. The bars show the propo
 </div>
 </div>
 </div>
-<p>The model is doing what it is intended to do; it doesn’t know we might be most interested in our minority-class samples. The default objective function doesn’t account for class frequencies, so it optimizes over the entire training set, giving the majority class the most leverage.</p>
+<p>The model is doing what it is intended to do; it doesn’t know we might be most interested in our minority-class samples. The default objective function doesn’t account for disparate class frequencies, so it optimizes over the entire training set, giving the majority class the most leverage.</p>
 <p>This also brings up a somewhat counterintuitive pattern when dealing with class imbalances: less complex models tend to work better than highly complex models. In essence, the more a model can adapt to the data, the more likely it is to overfit to the majority class. The decision tree shown above is a good example. Tree-based models use a greedy optimization approach to train and can carve out small subspaces of predictors to make local predictions. It would be very difficult for a logistic regression to do the same, at least without complex feature engineering. As a result, these simpler models can have sufficient predictive power to be useful, but not enough to discern minute patterns in the data, which can lead to overfitting and incorrect predictions. We’ll see this pattern in the example data, which is admittedly small, but it has also repeated in much larger datasets with class imbalances.</p>
 <p>Third, the event rate significantly affects our class probability estimates. Recall from <a href="cls-nonlinear.html#sec-nonlinear-da" class="quarto-xref"><span>Section 17.1</span></a> that the prior probability of each class (<span class="math inline">Pr[Y = k]</span> in <a href="cls-nonlinear.html#eq-discrim" class="quarto-xref">Equation&nbsp;<span>17.1</span></a>) is combined with the information in the predictors to produce the posterior probability. A model trained on data with the natural event rate already accounts for this; the prevalence is reflected in its estimates (e.g., in the intercept of a logistic regression), and no further adjustment is needed. However, when the event rate is low and the classes overlap, few samples will have a posterior probability above 50%, so the default cutoff will rarely predict an event.</p>
-<p>The situation changes when the event rate in the training set differs from the rate in the population being predicted, which is the case for several of the tools in <a href="#sec-imbalance-correction" class="quarto-xref"><span>Section 21.5</span></a>. For example, suppose a model is trained on data that were balanced to have 50% events, and it estimates that a new sample has an 80% probability of being an event. If the true event rate is 5%, the corresponding posterior probability is about 17%. This model would have to produce a class probability estimate of 95% or more to correspond to a probability of at least 50% in the population (i.e., to overcome the prior). We’ll discuss this idea in the next section as well as in <a href="#sec-prevalence-again" class="quarto-xref"><span>Section 21.6</span></a>.</p>
+<p>The situation changes when the event rate in the training set differs from the rate in the population being predicted, which is the case for several of the tools in <a href="#sec-imbalance-correction" class="quarto-xref"><span>Section 21.5</span></a>. For example, suppose a model is trained on data that were balanced to have 50% events, and it estimates that a new sample has an 80% probability of being an event. If the true event rate is 5%, the corresponding posterior probability is about 17%. This model would have to produce a class probability estimate of 95% or more to correspond to a posterior probability of at least 50% in the population (i.e., to overcome the prior). We’ll discuss this idea in the next section as well as in <a href="#sec-prevalence-again" class="quarto-xref"><span>Section 21.6</span></a>.</p>
 <p>In future sections, we’ll use two predictors in the myopia data to visualize the effects of different techniques. In the upper-left panel of the lower diagonal of <a href="#fig-myopia-splom" class="quarto-xref">Figure&nbsp;<span>21.2</span></a>, we see the spherical equivalent refraction and axial length predictor data from the training set, colored by the outcome class. We used TabICL to model these data. Recall from <a href="cls-neural-nets.html#sec-cls-foundational" class="quarto-xref"><span>Section 18.3</span></a> that this is a pre-trained model: the training set is used as context when predicting, and there are no parameters to estimate or tune for our data. <a href="#fig-myopia-boundary" class="quarto-xref">Figure&nbsp;<span>21.4</span></a> shows the class boundary, defined using the 50% probability cutoff. The events (in red) occupy the space to the left of the main data stream. The boundary is a vertical line driven by the spherical equivalent refraction, and most events in the training set are on the wrong side of it.</p>
 <div id="fig-myopia-boundary" class="quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-fig figure">
@@ -588,12 +595,12 @@ Figure&nbsp;21.4: TabICL predictions based on the myopia training set. Using the
 <h2 data-number="21.3" class="anchored" data-anchor-id="sec-imbalance-goals"><span class="header-section-number">21.3</span> Imbalances Make Us Focus on Our Goals</h2>
 <p>Before starting model development, it is essential to consider how class balance affects the project goals. Often, because events are rare, the model’s goal is to identify the precious events in a large dataset (such as in information retrieval), even at the cost of more false positives than we would ordinarily tolerate. In other words, finding the events is paramount, and other considerations, such as interpretability, inference, and explanation of predictions, are less important. This is often the case when the hard-class prediction is used in an automated system that takes only the qualitative prediction as input. For example, <span class="citation" data-cites="apm">Kuhn and Johnson (<a href="#ref-apm" role="doc-biblioref">2013</a>)</span> discusses a model used for a high-performance computing grid to route computational jobs to the correct queue based on their execution time. The system only needs to know where to send the job, and measures of uncertainty, such as estimated probabilities for how long the job will take, play no role in the decision process.</p>
 <p>A good example of such a project was worked on by one of the authors related to clinical trials of a Parkinson’s Disease (PD) therapy. Patients with PD have issues with movement, including tremors, slowness, and physical instability. One problem with neurological diseases is that they might be misdiagnosed. For example, <span class="citation" data-cites="meara1999accuracy">Meara, Bhowmick, and Hobson (<a href="#ref-meara1999accuracy" role="doc-biblioref">1999</a>)</span> show data where several other diseases may present as PD, such as gait apraxia or dementia preceding motor symptoms.</p>
-<p>For clinical trials, this can be a major issue. If a patient is enrolled who does not have Parkinson’s Disease, any therapy for PD will not show improvements. Most regulatory bodies require an “intention-to-treat” analysis of clinical trial data, in which every randomized patient is analyzed in the treatment group to which they were assigned, regardless of what is learned after entry <span class="citation" data-cites="montori2001intention gupta2011intention">(<a href="#ref-montori2001intention" role="doc-biblioref">Montori Vand Guyatt 2001</a>; <a href="#ref-gupta2011intention" role="doc-biblioref">Gupta 2011</a>)</span>. This means that results from misdiagnosed PD patients will count against the evaluation of how well the therapy works.</p>
+<p>For clinical trials, this can be a major issue. If a patient is enrolled who <strong>does not</strong> have Parkinson’s Disease, any therapy for PD will not show improvements. Most regulatory bodies require an “intention-to-treat” analysis of clinical trial data, in which every randomized patient is analyzed in the treatment group to which they were assigned, regardless of what is learned after entry <span class="citation" data-cites="montori2001intention gupta2011intention">(<a href="#ref-montori2001intention" role="doc-biblioref">Montori Vand Guyatt 2001</a>; <a href="#ref-gupta2011intention" role="doc-biblioref">Gupta 2011</a>)</span>. This means that results from misdiagnosed PD patients will count against the evaluation of how well the therapy works.</p>
 <p>For this reason, a project was started to determine whether an ML model could be trained on external patient data to predict which patients originally diagnosed with PD actually had PD based on longer-term follow-up data. An effective model would be used to create an exclusion criterion for entry to the trial: if we predict that there is sufficient evidence that they might not have PD, they should not be included in the study. Here, the event of interest is a patient who was diagnosed with PD but does not actually have the disease. Most diagnoses are correct, so these events are rare. Even so, the company was willing to accept erroneously excluding true PD patients (i.e., false positives) as long as they were extremely confident that only PD patients were enrolled.</p>
 <p>Based on this, we would pursue an objective function that focused on finding events and did not require reporting well-calibrated probabilities<a href="#fn2" class="footnote-ref" id="fnref2" role="doc-noteref"><sup>2</sup></a>. The model would require significant clinical validation to demonstrate that our probability threshold for calling a patient “truly PD” meets its stated performance characteristics. Here, PR curves and Gain Charts would be paramount.</p>
 <p>However, we may also need to understand why the model works or why a data point was predicted to belong to a specific class. Let’s consider a separate problem also encountered in the pharmaceutical industry. The cytochrome P450 (a.k.a. “CYPs”) enzyme family is a crucial component of cellular systems <span class="citation" data-cites="mcdonnell2013basic">(<a href="#ref-mcdonnell2013basic" role="doc-biblioref">McDonnell and Dang 2013</a>)</span>. They are essential for breaking down substances external to the human body, such as drugs, fats, toxins, and other compounds. The family includes various enzymes that target different substrates. Many of the members of the CYP family are named with different suffixes, such as CYP1A2, CYP2C9, CYP2C19, and CYP3A4.</p>
 <p>Some pharmaceuticals can alter the activity of specific CYP enzymes by either inhibiting or enhancing their effectiveness. A familiar example is the effect that grapefruit can have on some drugs, causing them to be metabolized much more slowly than expected so that the drug accumulates, perhaps leading to an accidental overdose, even when the correct dose is taken <span class="citation" data-cites="bailey2013grapefruit">(<a href="#ref-bailey2013grapefruit" role="doc-biblioref">Bailey, Dresser, and Arnold 2013</a>)</span>. Unusual effects like these are generally classified as drug interactions. One member of the family, CYP3A4, is believed to be the primary metabolizer of drugs and is particularly important <span class="citation" data-cites="guengerich2008cytochrome pirmohamed2013drug">(<a href="#ref-guengerich2008cytochrome" role="doc-biblioref">Guengerich 2008</a>; <a href="#ref-pirmohamed2013drug" role="doc-biblioref">Pirmohamed 2013</a>)</span>.</p>
-<p>In pharmaceutical research and development, medicinal chemists are responsible for “designing” drugs; they propose and test different “formulas” that define candidate drugs. These drugs are evaluated using a battery of laboratory tests (called “assays”) to measure a wide range of qualities. For example, a cancer drug might be evaluated to quantify how well it shrinks a tumor via a laboratory assay. Assays also measure other characteristics, including potential toxicity, absorption, and drug interactions, among others. It is difficult to quantify the baseline rate of drug interactions, but it is definitely not near even odds (i.e., a prevalence near 50%). For example, published data on the CYP3A4 enzyme indicate that about 30% of the potential drugs inhibit CYP3A4 and may cause a harmful interaction.</p>
+<p>In pharmaceutical research and development, medicinal chemists are responsible for designing drugs; they propose and test different “formulas” that define candidate drugs. These drugs are evaluated using a battery of laboratory tests (called “assays”) to measure a wide range of qualities. For example, a cancer drug might be evaluated to quantify how many tumor cells stay alive after exposure to drugs (using a cell viability assay). Assays also measure other characteristics, including potential toxicity, absorption, drug interactions, and so on. It is difficult to quantify the baseline rate of drug interactions, but it is definitely not near even odds (i.e., a prevalence near 50%). For example, published data on the CYP3A4 enzyme indicate that about 30% of the potential drugs inhibit CYP3A4 and may cause a harmful interaction.</p>
 <p>When a chemist designs a potential new drug, they can input the chemical formula into a machine learning model to predict each characteristic of interest. Every time a laboratory assay measures something, those data are used as the outcome in an ML model</p>
 <p>It is reasonable to think of this problem as a “find the events” scenario, so we might want to optimize our model for the hard-class predictions. However, speaking from experience, this approach can be counterproductive when the model author has to explain bad news to the chemist whose favorite compound is flagged as risky. In this case, well-calibrated models are crucial for understanding the actual risk; our estimated probabilities should be consistent with the data in the wild to make an informed decision.</p>
 <div class="important-box">
@@ -609,7 +616,7 @@ Figure&nbsp;21.4: TabICL predictions based on the myopia training set. Using the
 <section id="sec-imbalance-acceptance" class="level2" data-number="21.4">
 <h2 data-number="21.4" class="anchored" data-anchor-id="sec-imbalance-acceptance"><span class="header-section-number">21.4</span> Strategy 1: Accepting the State of Nature</h2>
 <p>In this case, we’ll try to build ML models while generally ignoring the imbalance. The idea is to initially focus on optimizing metrics based on class probability estimates, such as the Brier score, cross-entropy, or the area under the ROC or PR curves. Once we have a model with good calibration and/or discrimination, we can focus on making the best hard-class predictions. We’ll show the advantages and disadvantages of using this strategy.</p>
-<p>To get started, we’ll fit a subset of models to these data and generally follow the process outlined in the previous chapters. These models require little to no preprocessing. There is a single pair of highly correlated predictors, but the model will handle multicollinearity when it is a concern.</p>
+<p>To get started, we’ll fit a subset of models to these data and generally follow the process outlined in the previous chapters. The myopia data require little to no preprocessing. There is a single pair of highly correlated predictors, but the model will handle multicollinearity when it is a concern.</p>
 <p>We tested six models. First, we used a regularized logistic regression with glmnet penalties. The predictors included main effects and all two-factor interactions. Penalty values ranging from 10<sup>-4</sup> to 10<sup>-0.6</sup> were evaluated with four mixtures that ranged from 0% to 100% Lasso. A regular grid of 72 candidates was used to optimize these parameters<a href="#fn4" class="footnote-ref" id="fnref4" role="doc-noteref"><sup>4</sup></a>.</p>
 <p>Single-layer neural networks were evaluated and were tuned over:</p>
 <div class="columns">
@@ -679,7 +686,7 @@ Figure&nbsp;21.5: Cross-validated Brier scores for different modeling approaches
 </div>
 </div>
 <p>The best RuleFit candidate used xgboost to create the rules, with a tree depth of 1, a learning rate of 10<sup>-2.37</sup>, and an L<sub>1</sub> penalty of 10<sup>-2.33</sup>. With this tree depth, each rule is a single split of one predictor. Since RuleFit also includes the original predictors, the result is a penalized logistic regression with ordinary linear terms and a few simple threshold effects. This model is another example of a simpler model working well for these data.</p>
-<p>The logistic regression model also did well, but requires some discussion. <a href="#fig-myopia-logistic" class="quarto-xref">Figure&nbsp;<span>21.6</span></a> illustrates the relationship between the tuning parameters and the Brier score. We can see that while the numerically best results are achieved with 100% Lasso regularization and a penalty of 10<sup>-1.8</sup>, several other combinations yield nearly equivalent metrics. The model fitted on the entire training set could have a maximum of 136 model coefficients (apart from the intercept) since there are 16 main effects and 120 possible two-way interactions. However, the Lasso model can remove predictors, and the fitted model contains only 1 main effects and 12 interactions. For a model used purely for prediction, this is not a terrible situation. However, the lack of main effects is troubling, since the model includes interaction terms with no corresponding main effects. This is inconsistent with the heredity principle discussed in <a href="interactions-nonlinear.html#sec-interactions-principles" class="quarto-xref"><span>Section 8.1.1</span></a> and suggests that these interactions are unlikely to be real.</p>
+<p>The regularized logistic regression model also did well, but requires some discussion. <a href="#fig-myopia-logistic" class="quarto-xref">Figure&nbsp;<span>21.6</span></a> illustrates the relationship between the tuning parameters and the Brier score. We can see that while the numerically best results are achieved with 100% Lasso regularization and a penalty of 10<sup>-1.8</sup>, several other combinations yield nearly equivalent metrics. The model fitted on the entire training set could have a maximum of 136 model coefficients (apart from the intercept) since there are 16 main effects and 120 possible two-way interactions. However, the Lasso model can remove predictors, and the fitted model contains only 1 main effects and 12 interactions. For a model used purely for prediction, this is not a terrible situation. However, the lack of main effects is troubling, since the model includes interaction terms with no corresponding main effects. This is inconsistent with the heredity principle discussed in <a href="interactions-nonlinear.html#sec-interactions-principles" class="quarto-xref"><span>Section 8.1.1</span></a> and suggests that these interactions are unlikely to be real.</p>
 <p>To address this, we can choose a different tuning parameter candidate. If we use <em>no</em> Lasso regularization, the model will contain all parameters, but regularizes some of them to be close to zero. This ensures that all interaction terms have corresponding main effects in the model. Taking this approach, the penalty associated with the smallest Brier score is 10<sup>-1</sup>. For this model, the resampling estimate of the Brier score is 0.0848, which is 2.1% worse than the original choice, but still very good when compared to the other models. This is the logistic regression candidate used in <a href="#fig-myopia-plain-roundup" class="quarto-xref">Figure&nbsp;<span>21.5</span></a> and <a href="#tbl-plain-metrics" class="quarto-xref">Table&nbsp;<span>21.1</span></a>.</p>
 <div class="cell" data-layout-align="center">
 <div class="cell-output-display">
@@ -711,7 +718,7 @@ Figure&nbsp;21.7: Results of the RuleFit model optimization (without adjustments
 </div>
 </div>
 </div>
-<p>The calibration curve is fairly good fo the majority of the probability range. The curve deviates from the diagonal line for some of the largest probabilities, most notably at the extreme upper end. However, the shaded 90% confidence intervals show that variation around the curve is very large there, largely due to the few samples with high probabilities of myopia.</p>
+<p>The calibration curve is fairly good fo the majority of the probability range. The curve deviates from the diagonal line for some of the largest probabilities. However, the shaded 90% confidence intervals show that variation around the curve is very large there, largely due to the few samples with high probabilities of myopia.</p>
 <p>The ROC curve is fairly unremarkable. The visualization shows that the default 50% threshold for converting the probabilities to hard “yes/no” predictions is somewhat problematic. The sensitivity at this cutpoint is very poor (35%), while specificity is exquisite (96.6%). This is fairly common for class imbalances, and it is a consequence of the cutoff more than a flaw in the model. Since the event rate is low and the classes overlap, very few children have an estimated probability of myopia above 50%, so the default rule rarely predicts an event. Even a perfectly calibrated model would behave this way. The sensitivity and specificity shown here are a single point on the ROC curve; other cutoffs give different trade-offs between the two.</p>
 <p>We quantified performance using a variety of methods. <a href="#tbl-plain-metrics" class="quarto-xref">Table&nbsp;<span>21.1</span></a> shows several statistics for both hard and soft prediction types. When assessing class probability estimates, the Brier scores for each model are acceptably low, and most areas under the ROC curves are objectively large. The areas under the precision-recall curves are mediocre, with the largest possible value being 1.0 and poor values are below 0.13.</p>
 <div class="columns">
@@ -723,23 +730,23 @@ Figure&nbsp;21.7: Results of the RuleFit model optimization (without adjustments
 <div aria-describedby="tbl-plain-metrics-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
 <div class="cell" data-layout-align="center">
 <div class="cell-output-display">
-<div id="myfsaycmnq" style="padding-left:0px;padding-right:0px;padding-top:10px;padding-bottom:10px;overflow-x:auto;overflow-y:auto;width:auto;height:auto;">
-<style>#myfsaycmnq table {
+<div id="oaqmoirsqh" style="padding-left:0px;padding-right:0px;padding-top:10px;padding-bottom:10px;overflow-x:auto;overflow-y:auto;width:auto;height:auto;">
+<style>#oaqmoirsqh table {
   font-family: system-ui, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji';
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
 
-#myfsaycmnq thead, #myfsaycmnq tbody, #myfsaycmnq tfoot, #myfsaycmnq tr, #myfsaycmnq td, #myfsaycmnq th {
+#oaqmoirsqh thead, #oaqmoirsqh tbody, #oaqmoirsqh tfoot, #oaqmoirsqh tr, #oaqmoirsqh td, #oaqmoirsqh th {
   border-style: none;
 }
 
-#myfsaycmnq p {
+#oaqmoirsqh p {
   margin: 0;
   padding: 0;
 }
 
-#myfsaycmnq .gt_table {
+#oaqmoirsqh .gt_table {
   display: table;
   border-collapse: collapse;
   line-height: normal;
@@ -765,12 +772,12 @@ Figure&nbsp;21.7: Results of the RuleFit model optimization (without adjustments
   border-left-color: #D3D3D3;
 }
 
-#myfsaycmnq .gt_caption {
+#oaqmoirsqh .gt_caption {
   padding-top: 4px;
   padding-bottom: 4px;
 }
 
-#myfsaycmnq .gt_title {
+#oaqmoirsqh .gt_title {
   color: #333333;
   font-size: 125%;
   font-weight: initial;
@@ -782,7 +789,7 @@ Figure&nbsp;21.7: Results of the RuleFit model optimization (without adjustments
   border-bottom-width: 0;
 }
 
-#myfsaycmnq .gt_subtitle {
+#oaqmoirsqh .gt_subtitle {
   color: #333333;
   font-size: 85%;
   font-weight: initial;
@@ -794,7 +801,7 @@ Figure&nbsp;21.7: Results of the RuleFit model optimization (without adjustments
   border-top-width: 0;
 }
 
-#myfsaycmnq .gt_heading {
+#oaqmoirsqh .gt_heading {
   background-color: #FFFFFF;
   text-align: center;
   border-bottom-color: #FFFFFF;
@@ -806,13 +813,13 @@ Figure&nbsp;21.7: Results of the RuleFit model optimization (without adjustments
   border-right-color: #D3D3D3;
 }
 
-#myfsaycmnq .gt_bottom_border {
+#oaqmoirsqh .gt_bottom_border {
   border-bottom-style: solid;
   border-bottom-width: 2px;
   border-bottom-color: #D3D3D3;
 }
 
-#myfsaycmnq .gt_col_headings {
+#oaqmoirsqh .gt_col_headings {
   border-top-style: solid;
   border-top-width: 2px;
   border-top-color: #D3D3D3;
@@ -827,7 +834,7 @@ Figure&nbsp;21.7: Results of the RuleFit model optimization (without adjustments
   border-right-color: #D3D3D3;
 }
 
-#myfsaycmnq .gt_col_heading {
+#oaqmoirsqh .gt_col_heading {
   color: #333333;
   background-color: #FFFFFF;
   font-size: 100%;
@@ -847,7 +854,7 @@ Figure&nbsp;21.7: Results of the RuleFit model optimization (without adjustments
   overflow-x: hidden;
 }
 
-#myfsaycmnq .gt_column_spanner_outer {
+#oaqmoirsqh .gt_column_spanner_outer {
   color: #333333;
   background-color: #FFFFFF;
   font-size: 100%;
@@ -859,15 +866,15 @@ Figure&nbsp;21.7: Results of the RuleFit model optimization (without adjustments
   padding-right: 4px;
 }
 
-#myfsaycmnq .gt_column_spanner_outer:first-child {
+#oaqmoirsqh .gt_column_spanner_outer:first-child {
   padding-left: 0;
 }
 
-#myfsaycmnq .gt_column_spanner_outer:last-child {
+#oaqmoirsqh .gt_column_spanner_outer:last-child {
   padding-right: 0;
 }
 
-#myfsaycmnq .gt_column_spanner {
+#oaqmoirsqh .gt_column_spanner {
   border-bottom-style: solid;
   border-bottom-width: 2px;
   border-bottom-color: #D3D3D3;
@@ -879,11 +886,11 @@ Figure&nbsp;21.7: Results of the RuleFit model optimization (without adjustments
   width: 100%;
 }
 
-#myfsaycmnq .gt_spanner_row {
+#oaqmoirsqh .gt_spanner_row {
   border-bottom-style: hidden;
 }
 
-#myfsaycmnq .gt_group_heading {
+#oaqmoirsqh .gt_group_heading {
   padding-top: 8px;
   padding-bottom: 8px;
   padding-left: 5px;
@@ -909,7 +916,7 @@ Figure&nbsp;21.7: Results of the RuleFit model optimization (without adjustments
   text-align: left;
 }
 
-#myfsaycmnq .gt_empty_group_heading {
+#oaqmoirsqh .gt_empty_group_heading {
   padding: 0.5px;
   color: #333333;
   background-color: #FFFFFF;
@@ -924,15 +931,15 @@ Figure&nbsp;21.7: Results of the RuleFit model optimization (without adjustments
   vertical-align: middle;
 }
 
-#myfsaycmnq .gt_from_md > :first-child {
+#oaqmoirsqh .gt_from_md > :first-child {
   margin-top: 0;
 }
 
-#myfsaycmnq .gt_from_md > :last-child {
+#oaqmoirsqh .gt_from_md > :last-child {
   margin-bottom: 0;
 }
 
-#myfsaycmnq .gt_row {
+#oaqmoirsqh .gt_row {
   padding-top: 8px;
   padding-bottom: 8px;
   padding-left: 5px;
@@ -951,7 +958,7 @@ Figure&nbsp;21.7: Results of the RuleFit model optimization (without adjustments
   overflow-x: hidden;
 }
 
-#myfsaycmnq .gt_stub {
+#oaqmoirsqh .gt_stub {
   color: #333333;
   background-color: #FFFFFF;
   font-size: 100%;
@@ -964,7 +971,7 @@ Figure&nbsp;21.7: Results of the RuleFit model optimization (without adjustments
   padding-right: 5px;
 }
 
-#myfsaycmnq .gt_stub_row_group {
+#oaqmoirsqh .gt_stub_row_group {
   color: #333333;
   background-color: #FFFFFF;
   font-size: 100%;
@@ -978,15 +985,15 @@ Figure&nbsp;21.7: Results of the RuleFit model optimization (without adjustments
   vertical-align: top;
 }
 
-#myfsaycmnq .gt_row_group_first td {
+#oaqmoirsqh .gt_row_group_first td {
   border-top-width: 2px;
 }
 
-#myfsaycmnq .gt_row_group_first th {
+#oaqmoirsqh .gt_row_group_first th {
   border-top-width: 2px;
 }
 
-#myfsaycmnq .gt_summary_row {
+#oaqmoirsqh .gt_summary_row {
   color: #333333;
   background-color: #FFFFFF;
   text-transform: inherit;
@@ -996,16 +1003,16 @@ Figure&nbsp;21.7: Results of the RuleFit model optimization (without adjustments
   padding-right: 5px;
 }
 
-#myfsaycmnq .gt_first_summary_row {
+#oaqmoirsqh .gt_first_summary_row {
   border-top-style: solid;
   border-top-color: #D3D3D3;
 }
 
-#myfsaycmnq .gt_first_summary_row.thick {
+#oaqmoirsqh .gt_first_summary_row.thick {
   border-top-width: 2px;
 }
 
-#myfsaycmnq .gt_last_summary_row {
+#oaqmoirsqh .gt_last_summary_row {
   padding-top: 8px;
   padding-bottom: 8px;
   padding-left: 5px;
@@ -1015,7 +1022,7 @@ Figure&nbsp;21.7: Results of the RuleFit model optimization (without adjustments
   border-bottom-color: #D3D3D3;
 }
 
-#myfsaycmnq .gt_grand_summary_row {
+#oaqmoirsqh .gt_grand_summary_row {
   color: #333333;
   background-color: #FFFFFF;
   text-transform: inherit;
@@ -1025,7 +1032,7 @@ Figure&nbsp;21.7: Results of the RuleFit model optimization (without adjustments
   padding-right: 5px;
 }
 
-#myfsaycmnq .gt_first_grand_summary_row {
+#oaqmoirsqh .gt_first_grand_summary_row {
   padding-top: 8px;
   padding-bottom: 8px;
   padding-left: 5px;
@@ -1035,7 +1042,7 @@ Figure&nbsp;21.7: Results of the RuleFit model optimization (without adjustments
   border-top-color: #D3D3D3;
 }
 
-#myfsaycmnq .gt_last_grand_summary_row_top {
+#oaqmoirsqh .gt_last_grand_summary_row_top {
   padding-top: 8px;
   padding-bottom: 8px;
   padding-left: 5px;
@@ -1045,11 +1052,11 @@ Figure&nbsp;21.7: Results of the RuleFit model optimization (without adjustments
   border-bottom-color: #D3D3D3;
 }
 
-#myfsaycmnq .gt_striped {
+#oaqmoirsqh .gt_striped {
   background-color: rgba(128, 128, 128, 0.05);
 }
 
-#myfsaycmnq .gt_table_body {
+#oaqmoirsqh .gt_table_body {
   border-top-style: solid;
   border-top-width: 2px;
   border-top-color: #D3D3D3;
@@ -1058,7 +1065,7 @@ Figure&nbsp;21.7: Results of the RuleFit model optimization (without adjustments
   border-bottom-color: #D3D3D3;
 }
 
-#myfsaycmnq .gt_footnotes {
+#oaqmoirsqh .gt_footnotes {
   color: #333333;
   background-color: #FFFFFF;
   border-bottom-style: none;
@@ -1072,7 +1079,7 @@ Figure&nbsp;21.7: Results of the RuleFit model optimization (without adjustments
   border-right-color: #D3D3D3;
 }
 
-#myfsaycmnq .gt_footnote {
+#oaqmoirsqh .gt_footnote {
   margin: 0px;
   font-size: 90%;
   padding-top: 4px;
@@ -1081,7 +1088,7 @@ Figure&nbsp;21.7: Results of the RuleFit model optimization (without adjustments
   padding-right: 5px;
 }
 
-#myfsaycmnq .gt_sourcenotes {
+#oaqmoirsqh .gt_sourcenotes {
   color: #333333;
   background-color: #FFFFFF;
   border-bottom-style: none;
@@ -1095,7 +1102,7 @@ Figure&nbsp;21.7: Results of the RuleFit model optimization (without adjustments
   border-right-color: #D3D3D3;
 }
 
-#myfsaycmnq .gt_sourcenote {
+#oaqmoirsqh .gt_sourcenote {
   font-size: 90%;
   padding-top: 4px;
   padding-bottom: 4px;
@@ -1103,72 +1110,72 @@ Figure&nbsp;21.7: Results of the RuleFit model optimization (without adjustments
   padding-right: 5px;
 }
 
-#myfsaycmnq .gt_left {
+#oaqmoirsqh .gt_left {
   text-align: left;
 }
 
-#myfsaycmnq .gt_center {
+#oaqmoirsqh .gt_center {
   text-align: center;
 }
 
-#myfsaycmnq .gt_right {
+#oaqmoirsqh .gt_right {
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
 
-#myfsaycmnq .gt_font_normal {
+#oaqmoirsqh .gt_font_normal {
   font-weight: normal;
 }
 
-#myfsaycmnq .gt_font_bold {
+#oaqmoirsqh .gt_font_bold {
   font-weight: bold;
 }
 
-#myfsaycmnq .gt_font_italic {
+#oaqmoirsqh .gt_font_italic {
   font-style: italic;
 }
 
-#myfsaycmnq .gt_super {
+#oaqmoirsqh .gt_super {
   font-size: 65%;
 }
 
-#myfsaycmnq .gt_footnote_marks {
+#oaqmoirsqh .gt_footnote_marks {
   font-size: 75%;
   vertical-align: 0.4em;
   position: initial;
 }
 
-#myfsaycmnq .gt_asterisk {
+#oaqmoirsqh .gt_asterisk {
   font-size: 100%;
   vertical-align: 0;
 }
 
-#myfsaycmnq .gt_indent_1 {
+#oaqmoirsqh .gt_indent_1 {
   text-indent: 5px;
 }
 
-#myfsaycmnq .gt_indent_2 {
+#oaqmoirsqh .gt_indent_2 {
   text-indent: 10px;
 }
 
-#myfsaycmnq .gt_indent_3 {
+#oaqmoirsqh .gt_indent_3 {
   text-indent: 15px;
 }
 
-#myfsaycmnq .gt_indent_4 {
+#oaqmoirsqh .gt_indent_4 {
   text-indent: 20px;
 }
 
-#myfsaycmnq .gt_indent_5 {
+#oaqmoirsqh .gt_indent_5 {
   text-indent: 25px;
 }
 
-#myfsaycmnq .katex-display {
+#oaqmoirsqh .katex-display {
   display: inline-flex !important;
   margin-bottom: 0.75em !important;
 }
 
-#myfsaycmnq div.Reactable > div.rt-table > div.rt-thead > div.rt-tr.rt-tr-group-header > div.rt-th-group:after {
+#oaqmoirsqh div.Reactable > div.rt-table > div.rt-thead > div.rt-tr.rt-tr-group-header > div.rt-th-group:after {
   height: 0px !important;
 }
 </style>
@@ -1293,7 +1300,7 @@ Table&nbsp;21.1: Resampled performance metrics for the chosen candidates across 
 </ol>
 <p>We’ll focus on the first two options.</p>
 <p>To choose the threshold using a custom cost metric (the first option in the list above), we would have to determine an appropriate cost structure for false positives and false negatives, usually based on the consequences of either error. For our myopia example, this is a somewhat subjective choice that depends on some context-specific rationale. In other cases, the costs might be analytically calculated as a function of monetary costs <span class="citation" data-cites="zadrozny2001learning">(<a href="#ref-zadrozny2001learning" role="doc-biblioref">Zadrozny and Elkan 2001</a>)</span>. <a href="#fig-class-cost" class="quarto-xref">Figure&nbsp;<span>21.8</span></a> shows examples of RuleFit cost curves when the false-positive cost is fixed at 1.0 and the cost of a false negative varies in severity. The y-axis is the mean of the cost values averaged across the 50 assessment sets.</p>
-<p>When the class probability estimates are well calibrated, there is a theoretical answer <span class="citation" data-cites="elkan2001foundations">(<a href="#ref-elkan2001foundations" role="doc-biblioref">Elkan 2001</a>)</span>. Let <span class="math inline">\mathbb{c}_{j|k}</span> be the cost of predicting class <span class="math inline">j</span> for a sample that is truly class <span class="math inline">k</span> (we’ll return to this notation in <a href="#sec-cost-sensitive-learning" class="quarto-xref"><span>Section 21.5.2</span></a>), and let the event be the first class. Suppose correct predictions have no cost, so that <span class="math inline">\mathbb{c}_{1|2}</span> is the cost of a false positive and <span class="math inline">\mathbb{c}_{2|1}</span> is the cost of a false negative. For sample <span class="math inline">i</span> with predictors <span class="math inline">\boldsymbol{x}_i</span>, denote <span class="math inline">\pi_i = Pr[Y = 1 | \boldsymbol{x}_i]</span> as the true (posterior) probability of the event. Predicting an event has an expected cost of <span class="math inline">(1 - \pi_i)\,\mathbb{c}_{1|2}</span>, and predicting a non-event has an expected cost of <span class="math inline">\pi_i\,\mathbb{c}_{2|1}</span>. The first is smaller when the probability is greater than a threshold value:</p>
+<p>When the class probability estimates are well calibrated, there is a theoretical answer <span class="citation" data-cites="elkan2001foundations">(<a href="#ref-elkan2001foundations" role="doc-biblioref">Elkan 2001</a>)</span>. Let <span class="math inline">\mathbb{c}_{j|k}</span> be the cost of predicting class <span class="math inline">j</span> for a sample that is truly class <span class="math inline">k</span> (we’ll return to this notation in <a href="#sec-cost-sensitive-learning" class="quarto-xref"><span>Section 21.5.2</span></a>), and let the event be the first class. Suppose correct predictions have no cost, so that <span class="math inline">\mathbb{c}_{1|2}</span> is the cost of a false positive and <span class="math inline">\mathbb{c}_{2|1}</span> is the cost of a false negative. For sample <span class="math inline">i</span> with predictors <span class="math inline">\boldsymbol{x}_i</span>, denote <span class="math inline">\pi_i</span> as the true (posterior) probability of the event. Predicting an event has an expected cost of <span class="math inline">(1 - \pi_i)\,\mathbb{c}_{1|2}</span>, and predicting a non-event has an expected cost of <span class="math inline">\pi_i\,\mathbb{c}_{2|1}</span>. The first is smaller when the probability is greater than a threshold value:</p>
 <p><span id="eq-cost-threshold"><span class="math display">
 \pi_i \ge t^* = \frac{\mathbb{c}_{1|2}}{\mathbb{c}_{1|2} + \mathbb{c}_{2|1}}
 \tag{21.1}</span></span></p>
@@ -1331,7 +1338,7 @@ Figure&nbsp;21.8: Cost curves when the cost of a correct prediction is zero, the
 <img src="cls-imbalance_files/figure-html/fig-myopia-two-roc-1.svg" class="img-fluid quarto-figure quarto-figure-center figure-img" style="width:50.0%">
 </div>
 <figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-myopia-two-roc-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-Figure&nbsp;21.9: Two approaches for optimizing the probability threshold via the ROC curve. Both curves use the RuleFit model’s resampling results.
+Figure&nbsp;21.9: Two approaches for optimizing the probability threshold via the ROC curve. Both curves use the RuleFit model’s resampling results. the dotted line indicates 80% sensitivity.
 </figcaption>
 </figure>
 </div>
@@ -1373,13 +1380,13 @@ Figure&nbsp;21.9: Two approaches for optimizing the probability threshold via th
 <section id="sec-sampling-synthesis" class="level3" data-number="21.5.1">
 <h3 data-number="21.5.1" class="anchored" data-anchor-id="sec-sampling-synthesis"><span class="header-section-number">21.5.1</span> Sampling and Synthesis Techniques</h3>
 <p>One strategy for addressing a class imbalance is to eliminate it in the training set by adding or removing rows, depending on the class. A “sampling” method would remove existing rows from the data (likely from the majority class) to even the class frequencies. The removal may be random or based on characteristics of the existing data. Other sampling methods can oversample existing minority data. “Synthesis” methods invent new rows of the data in a way that makes them similar to or consistent with existing examples from the same class.</p>
-<p>Regardless of the method used, rebalancing occurs only on the data used to train the model. If we are within a resampling loop, the analysis sets are affected, but the assessment sets are not. If we are going to fit a model to the entire data set, the training set is rebalanced, but the test set<a href="#fn9" class="footnote-ref" id="fnref9" role="doc-noteref"><sup>9</sup></a> is unaffected. The reason is that the data used to measure how well the models work should be drawn from the same population the models will eventually be used to predict. Rebalancing tools deliberately bias the sample so that it differs from the population being predicted.</p>
+<p>Regardless of the method used, rebalancing occurs only on the data used to train the model. If we are within a resampling loop, the analysis sets are affected, but the assessment sets are not. If we are going to fit a model to the entire data set, the training set is rebalanced, but the test set<a href="#fn9" class="footnote-ref" id="fnref9" role="doc-noteref"><sup>9</sup></a> is unaffected. The reason is that the data used to measure how well the models work should be drawn from the same population the models will eventually be used to predict. Rebalancing tools deliberately bias the training set so that it differs from the population being predicted.</p>
 <p>Note that all the techniques mentioned here should be considered as yet another preprocessing method. As such, it is in the interest of the modeler to resample the models and include these steps <strong>within the resampling process</strong>. It would be inappropriate to apply a technique such as downsampling and then resample the data. Since these methods involve randomness, we need to account for it in our performance statistics.</p>
 <p>Also, it is unclear where these techniques should fit in the preprocessing order. This likely depends on what other operations are planned for the data. For example, if downsampling is used, apply a zero-variance filter after the sample size is reduced.</p>
-<p>We’ll describe each technique in the context of its use to modify the training set (or the analysis set when resampling). However, for models that resample the data, such as stochastic gradient boosting, bagging, or random forests, these tools could also be applied within each model’s internal resamples. For example, our first technique described below <em>downsamples</em> the majority class to reduce its size. A random forest model could do the same by using a stratified bootstrap sample that produces the same number of data points for each class <span class="citation" data-cites="chen2004using">(<a href="#ref-chen2004using" role="doc-biblioref">Chen, Liaw, and Breiman 2004</a>)</span>. <span class="citation" data-cites="chawla2003smoteboost">Chawla et al. (<a href="#ref-chawla2003smoteboost" role="doc-biblioref">2003</a>)</span> and <span class="citation" data-cites="galar2011review">Galar et al. (<a href="#ref-galar2011review" role="doc-biblioref">2011</a>)</span> provide similar examples. This depends on the implementation, but it may be advantageous because the sampling/synthesis methods are applied repeatedly, which can reduce model variance by exposing it to more unique data points.</p>
+<p>We’ll describe each technique in the context of its use to modify the training set (or the analysis set when resampling). However, for models that resample the data, such as bagging or random forests, these tools could also be applied within each model’s internal resamples. For example, our first technique described below <em>downsamples</em> the majority class to reduce its size. A random forest model could do the same by using a stratified bootstrap sample that produces the same number of data points for each class <span class="citation" data-cites="chen2004using">(<a href="#ref-chen2004using" role="doc-biblioref">Chen, Liaw, and Breiman 2004</a>)</span>. <span class="citation" data-cites="chawla2003smoteboost">Chawla et al. (<a href="#ref-chawla2003smoteboost" role="doc-biblioref">2003</a>)</span> and <span class="citation" data-cites="galar2011review">Galar et al. (<a href="#ref-galar2011review" role="doc-biblioref">2011</a>)</span> provide similar examples. This depends on the implementation, but it may be advantageous because the sampling/synthesis methods are applied repeatedly, which can reduce model variance by exposing it to more unique data points.</p>
 <section id="sec-downsampling" class="level4" data-number="21.5.1.1">
 <h4 data-number="21.5.1.1" class="anchored" data-anchor-id="sec-downsampling"><span class="header-section-number">21.5.1.1</span> Downsampling</h4>
-<p>This approach is straightforward: every class with more data than the minority class is randomly sampled, ensuring all classes have the same number of training-set points. The minority class stays the same. For our myopia data, the majority class is randomly reduced from 402 to 60 patients. <a href="#fig-myopia-subsampling" class="quarto-xref">Figure&nbsp;<span>21.10</span></a> shows an example with two predictors, including how the TabICL class boundary changes with the reduced dataset. Note that this figure pairs the spherical equivalent refraction with the vitreous chamber depth instead of the axial length used in <a href="#fig-myopia-boundary" class="quarto-xref">Figure&nbsp;<span>21.4</span></a>; these two predictors are highly correlated (<a href="#fig-myopia-splom" class="quarto-xref">Figure&nbsp;<span>21.2</span></a>). The left facet shows the original training set, the right facet shows the modified version, and the same class boundary (fit to the modified data) is drawn in both. With downsampling, the boundary remains close to a vertical line but has shifted right relative to the one from the original training set, capturing more events with the default 50% cutoff (at the expense of increased false positives).</p>
+<p>This approach is straightforward: every class with more data than the minority class is randomly sampled, ensuring all classes have the same number of training-set points. The minority class stays the same. For our myopia data, the majority class is randomly reduced from 402 to 60 patients. <a href="#fig-myopia-subsampling" class="quarto-xref">Figure&nbsp;<span>21.10</span></a> shows an example with two predictors, including how the TabICL class boundary changes with the reduced dataset. These are the same two predictors used in <a href="#fig-myopia-boundary" class="quarto-xref">Figure&nbsp;<span>21.4</span></a>. The left facet shows the original training set, the right facet shows the modified version, and the same class boundary (fit to the modified data) is drawn in both. With downsampling, the boundary remains close to a vertical line but has shifted right relative to the one from the original training set, capturing more events with the default 50% cutoff (at the expense of increased false positives).</p>
 <div id="fig-myopia-subsampling" class="quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-fig figure">
 <div aria-describedby="fig-myopia-subsampling-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
@@ -1408,7 +1415,7 @@ app</code></pre>
 </div>
 </div>
 <figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-myopia-subsampling-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-Figure&nbsp;21.10: The effect of a few sampling and synthesis techniques on two of the predictors in the myopia training set (the spherical equivalent refraction and the vitreous chamber depth). The class boundary is from a TabICL model fit to the modified data and is based on a 50% probability cutoff.
+Figure&nbsp;21.10: The effect of a few sampling and synthesis techniques on two of the predictors in the myopia training set (the spherical equivalent refraction and the axial length). The class boundary is from a TabICL model fit to the modified data and is based on a 50% probability cutoff.
 </figcaption>
 </figure>
 </div>
@@ -1440,17 +1447,17 @@ Figure&nbsp;21.11: Demonstrations of how SMOTE and ROSE synthesize new samples. 
 </div>
 <p>Note that SMOTE does not center the new samples around the original point; they can only be adjacent to it, since newly created data points must lie between the original point and their neighbor. This can clump or cluster points to some degree. This can be seen in <a href="#fig-myopia-subsampling" class="quarto-xref">Figure&nbsp;<span>21.10</span></a> where there are gaps in the minority class distribution where no minority class data reside. This can be resolved by increasing the number of neighbors, but adding too many would lead to overlap in predictor distributions for each class. One could tune the number of neighbors, but it may not produce a clear winner for this parameter.</p>
 <p>Using the default of five nearest neighbors, the SMOTE version of the data is shown on the right in <a href="#fig-myopia-subsampling" class="quarto-xref">Figure&nbsp;<span>21.10</span></a> (labeled “SMOTE (default)”). Due to the tight clustering, the TabICL class boundary substantially overfits the new training set: it wraps around individual clusters of synthetic points, creating several disconnected regions. If the real data contained only these two predictors, we would probably want to tune the number of SMOTE nearest neighbors, along with any other modeling or preprocessing parameters.</p>
-<p>To show the effect of this parameter, <a href="#fig-myopia-subsampling" class="quarto-xref">Figure&nbsp;<span>21.10</span></a> also includes a version where every other minority class point is a candidate neighbor (labeled “SMOTE (All NN)”). The synthetic points fill the region occupied by the minority class much more evenly, without the tight clusters produced by the default. The resulting class boundary is a single smooth curve instead of a collection of disconnected regions. It sits between the boundaries produced by the original and downsampled training sets and correctly identifies 52 of the events in the training set.</p>
+<p>To show the effect of the number of neighbors, <a href="#fig-myopia-subsampling" class="quarto-xref">Figure&nbsp;<span>21.10</span></a> also includes a version where every other minority class point is a candidate neighbor (labeled “SMOTE (All NN)”). The synthetic points fill the region occupied by the minority class much more evenly, without the tight clusters produced by the default. The resulting class boundary is a single curve instead of a collection of disconnected regions. It is no longer close to a vertical line: for patients with typical axial lengths, it sits to the right of the boundary produced by downsampling, and it bends back to the left for the shortest and longest eyes. It correctly identifies 52 of the events in the training set.</p>
 <p>In <span class="citation" data-cites="chawla2002smote">Chawla et al. (<a href="#ref-chawla2002smote" role="doc-biblioref">2002</a>)</span>, they also outline a modified version of SMOTE that can use both quantitative and qualitative predictors. Other authors have extended the method to high-dimensional data <span class="citation" data-cites="blagus2013smote">(<a href="#ref-blagus2013smote" role="doc-biblioref">Blagus and Lusa 2013</a>)</span> and to other situations. <span class="citation" data-cites="han2005borderline">Han, Wang, and Mao (<a href="#ref-han2005borderline" role="doc-biblioref">2005</a>)</span> also describes a version that concentrates sampling in regions where the predictor distributions of different classes overlap (a.k.a., the borderline). This is similar in spirit to the NearMiss algorithms described below.</p>
 </section>
 <section id="sec-rose" class="level4" data-number="21.5.1.4">
 <h4 data-number="21.5.1.4" class="anchored" data-anchor-id="sec-rose"><span class="header-section-number">21.5.1.4</span> ROSE</h4>
-<p>ROSE (short for Random OverSampling Examples) also generates new synthetic observations <span class="citation" data-cites="menardi2014training">(<a href="#ref-menardi2014training" role="doc-biblioref">Menardi and Torelli 2014</a>)</span>. Instead of using nearest neighbors, ROSE is a smoothed bootstrap: it randomly selects a training set point from a class and generates a new sample in its neighborhood by adding random noise to the numeric predictors. This is equivalent to sampling from a kernel density estimate of the predictor distribution for that class. As described in <a href="cls-nonlinear.html#sec-naive-bayes" class="quarto-xref"><span>Section 17.1.1</span></a>, kernel density estimates (KDEs) are flexible nonparametric tools for approximating distributions. Here, the KDE is multivariate; a Gaussian kernel is centered on each training set point in the class, and a new sample is a random draw from the kernel of the selected prototype. <span class="citation" data-cites="RJ2014008">Lunardon, Menardi, and Torelli (<a href="#ref-RJ2014008" role="doc-biblioref">2014</a>)</span> uses a diagonal covariance matrix for the kernel that is the optimal smoothing matrix under the assumption that the data are multivariate Gaussian. For class <span class="math inline">k</span>, the standard deviation for predictor <span class="math inline">j</span> used to simulate a new sample is</p>
+<p>ROSE (short for Random OverSampling Examples) also generates new synthetic observations <span class="citation" data-cites="menardi2014training">(<a href="#ref-menardi2014training" role="doc-biblioref">Menardi and Torelli 2014</a>)</span>. Instead of using nearest neighbors, ROSE is a smoothed bootstrap: it randomly selects a training set point from a class and generates a new sample in its neighborhood by adding random noise to the numeric predictor values. This is equivalent to sampling from a kernel density estimate of the predictor distribution for that class. As described in <a href="cls-nonlinear.html#sec-naive-bayes" class="quarto-xref"><span>Section 17.1.1</span></a>, kernel density estimates (KDEs) are flexible nonparametric tools for approximating distributions. Here, the KDE is multivariate; a Gaussian kernel is centered on each training set point in the class, and a new sample is a random draw from the kernel of the selected prototype. <span class="citation" data-cites="RJ2014008">Lunardon, Menardi, and Torelli (<a href="#ref-RJ2014008" role="doc-biblioref">2014</a>)</span> uses a diagonal covariance matrix for the kernel that is the optimal smoothing matrix under the assumption that the data are multivariate Gaussian. For class <span class="math inline">k</span>, the standard deviation for predictor <span class="math inline">j</span> used to simulate a new sample is</p>
 <p><span class="math display">
 \sigma_{jk}^* = h_{jk}\sigma_{jk}\left[\frac{4}{(p + 2)n_k}\right]^{1/(p + 4)}
 </span></p>
 <p>where <span class="math inline">p</span> is the number of numeric predictors, <span class="math inline">n_k</span> is the number of training set points in class <span class="math inline">k</span>, <span class="math inline">\sigma_{jk}</span> is the standard deviation of predictor <span class="math inline">j</span> within that class, and <span class="math inline">h_{jk}</span> is the bandwidth multiplier. Since the kernel’s covariance matrix is diagonal, the noise added to each predictor is independent of the others. This does not mean that the predictors are assumed to be independent. The kernels are centered on real data points, so the synthetic data retain the overall correlation structure of the class; only the local perturbations are uncorrelated. In a local area, this is fairly reasonable. As in the naive Bayes discussion, <span class="math inline">h_{jk}</span> is an optional multiplier for the bandwidth estimator that controls the spread of the local distribution. This can be tuned and can be set to different values for each class (and, in principle, each predictor). Note that ROSE generates a completely synthetic data set; it does not augment the existing data with novel samples.</p>
-<p>The type of predictor matters. Qualitative predictors (i.e., factors) are not perturbed; a synthetic sample inherits the values of its prototype. However, any predictor stored as a number receives Gaussian noise, including binary indicators and counts. For the myopia data, this means that the synthetic values of the indicators for sex and parental myopia, as well as the integer-valued predictors such as age and the hours spent on different activities, are no longer restricted to their original values (and counts can become negative). If this is a concern, such predictors can be converted to factors before using ROSE or rounded back to valid values afterward. The same issue applies to the version of SMOTE described above, which interpolates between the numeric values of two samples.</p>
+<p>The type of predictor matters. Qualitative predictors (i.e., factors) are not perturbed; a synthetic sample inherits the values of its prototype. However, any predictor stored as a number receives Gaussian noise, including binary indicators and counts. For the myopia data, this means that the synthetic values of the indicators for sex and parental myopia, as well as the integer-valued predictors such as age and the hours spent on different activities, are no longer restricted to their original values (e.g., counts can become negative). If this is a concern, such predictors can be converted to factors before using ROSE or rounded back to valid values afterward. The same issue applies to the version of SMOTE described above, which interpolates between the numeric values of two samples.</p>
 <p><a href="#fig-smote-rose" class="quarto-xref">Figure&nbsp;<span>21.11</span></a> shows an example with <span class="math inline">h_1 = h_2 = 0.5</span> using the same example point as the SMOTE visualization on the left. The shading and contours show two independent Gaussian distributions with <span class="math inline">\sigma_j^*</span>, and the open circles are twenty examples sampled from these distributions. Compared to SMOTE, the new data are centered on the selected point and are not confined to the line segment between two existing points.</p>
 <p>For the two-predictor myopia data, <a href="#fig-myopia-subsampling" class="quarto-xref">Figure&nbsp;<span>21.10</span></a> shows the TabICL class boundary produced with a ROSE version of the training set, using the default <span class="math inline">h_1 = h_2 = 1</span>. The new data shows less clustering than SMOTE with its default parameters. Unlike SMOTE, the increased sample size yields a simple fit that shifts the vertical class boundary to the right of the boundary produced by the original training set.</p>
 </section>
@@ -3065,8 +3072,8 @@ Majority Point Labels
 </div>
 </div>
 <p>Based on these distances, NearMiss-3 selects #1, #4, #5, and #6 to include in the majority class.</p>
-<p>When NearMiss is applied to the myopia data below, we use NearMiss-1.</p>
-<p>Tomek Links <span class="citation" data-cites="ivan1976two">(<a href="#ref-ivan1976two" role="doc-biblioref">Tomek 1976</a>)</span> is a filtering method that takes the opposite approach to the first two NearMiss methods. In this case, we will <em>remove</em> data points that are close to some theoretical class boundary. The goal is to create a sort of gap between the predictor distributions for each class. For each sample, we determine its (single) nearest neighbor among all of the other training set points, regardless of class. Two samples form a Tomek Link when they are each other’s nearest neighbors and belong to opposing classes. We would remove both data points that form such a link. <span class="citation" data-cites="kubat1997addressing">Kubat and Matwin (<a href="#ref-kubat1997addressing" role="doc-biblioref">1997</a>)</span> describe algorithms with similar goals.</p>
+<p>NearMiss-1 was applied to the myopia data below.</p>
+<p>Tomek Links <span class="citation" data-cites="ivan1976two">(<a href="#ref-ivan1976two" role="doc-biblioref">Tomek 1976</a>)</span> is a filtering method that takes the opposite approach to the first two NearMiss methods. In this case, we will <em>remove</em> data points that are close to some theoretical class boundary. The goal is to create a sort of gap between the predictor distributions for each class. For each sample, we determine its (single) nearest neighbor among all of the other training set points, regardless of class. Two samples form a Tomek Link when they are each other’s nearest neighbors and belong to opposing classes. We would remove both data points that form such a link. <span class="citation" data-cites="kubat1997addressing">M. Kubat and Matwin (<a href="#ref-kubat1997addressing" role="doc-biblioref">1997</a>)</span> describe algorithms with similar goals.</p>
 <p>An easy example from <a href="#fig-near-miss" class="quarto-xref">Figure&nbsp;<span>21.12</span></a> is the closeness of samples #4 and #9. They are extremely close to one another, yet in different classes; this constitutes a Tomek Link. A counter-example is sample #3; its nearest neighbor is #1, which is in the same class, so it cannot be part of a link. Sample #8 is another: its nearest neighbor (#2) is in the opposite class, but the converse is not true since #2 is closer to #7. For this data set, only samples #1, #3, #6, and #8 are <em>not</em> Tomek Links, and these are retained.</p>
 <p>When applied to the myopia data, we used an implementation that removes only the majority-class member from each link. All 60 myopic samples are retained, and the number of non-myopic rows in the training set drops from 402 to 382. Even this small reduction affects the class boundary: for the TabICL models in <a href="#fig-myopia-subsampling" class="quarto-xref">Figure&nbsp;<span>21.10</span></a>, 20 events are correctly identified with the reduced data, compared to 15 with the full training set.</p>
 <p>Another potential downside to removing Tomek Links is increased instability. Using a single nearest-neighbor approach yields high variance, since small changes in the data can lead to substantially different solutions. That added variance in the training set may carry over to the classifier.</p>
@@ -3075,8 +3082,8 @@ Majority Point Labels
 </section>
 <section id="sec-myopia-sampling" class="level4" data-number="21.5.1.6">
 <h4 data-number="21.5.1.6" class="anchored" data-anchor-id="sec-myopia-sampling"><span class="header-section-number">21.5.1.6</span> Comparisons Using the Myopia Data</h4>
-<p>To further investigate these methods, the RuleFit and TabICL models from <a href="#sec-imbalance-acceptance" class="quarto-xref"><span>Section 21.4</span></a> were applied to the full myopia training set (i.e., all predictors). SMOTE and NearMiss rely on distances between data points, so the predictors were normalized before these two methods were applied. Otherwise, the sampling/synthesis techniques were the only preprocessors used. For RuleFit, the number of neighbors for SMOTE and NearMiss was tuned over a range of [2, 40]. As before, TabICL was used with its default settings and was not tuned, so it has a single data point, while RuleFit has a data point for each tuning candidate.</p>
-<p>The top panel of <a href="#fig-myopia-sampling" class="quarto-xref">Figure&nbsp;<span>21.13</span></a> shows the model configuration statistics for different sampling and synthesis methods. All RuleFit candidates are shown, whereas TabICL has a single result since it was not tuned. The visualization emulates an ROC curve by plotting the sensitivity versus the false positive rate (i.e., one minus specificity) to demonstrate the trade-offs between the two types of errors. The downsampling panel shows a tight cluster of model results for both model types, located where sensitivity and specificity are approximately equal. Unsurprisingly, this reflects the equal frequencies of the two classes in the training data (post-sampling). However, this will not always be the case for other data sets. Near-miss sampling produced similar sensitivities, but its specificities were much lower and varied more across candidates.</p>
+<p>To further investigate these methods, the RuleFit and TabICL models from <a href="#sec-imbalance-acceptance" class="quarto-xref"><span>Section 21.4</span></a> were applied to the full myopia training set (i.e., all predictors). SMOTE and NearMiss rely on distances between data points, so the predictors were normalized before these two methods were applied. Otherwise, the sampling/synthesis techniques were the only preprocessors used. For both models, the number of neighbors for SMOTE and NearMiss was tuned over a range of [2, 40]. TabICL has no tuning parameters of its own, so it has a single data point for downsampling and ROSE and one for each number of neighbors that was evaluated with SMOTE and NearMiss. RuleFit has a data point for each tuning candidate.</p>
+<p>The top panel of <a href="#fig-myopia-sampling" class="quarto-xref">Figure&nbsp;<span>21.13</span></a> shows the model configuration statistics for different sampling and synthesis methods. All of the candidates are shown for both models. The visualization emulates an ROC curve by plotting the sensitivity versus the false positive rate (i.e., one minus specificity) to demonstrate the trade-offs between the two types of errors. The downsampling panel shows a tight cluster of model results for both model types, located where sensitivity and specificity are approximately equal. Unsurprisingly, this reflects the equal frequencies of the two classes in the training data (post-sampling). However, this will not always be the case for other data sets. Near-miss sampling produced similar sensitivities, but its specificities were much lower and varied more across candidates. For TabICL, the specificity decreased steadily as the number of neighbors increased, with little change in sensitivity.</p>
 <div class="cell" data-layout-align="center">
 <div class="cell-output-display">
 <div id="fig-myopia-sampling" class="quarto-float quarto-figure quarto-figure-center anchored" data-fig-align="center">
@@ -3091,10 +3098,10 @@ Figure&nbsp;21.13: Cross-validated statistics for the subsampling and synthesis 
 </div>
 </div>
 </div>
-<p>The two synthetic methods showed different patterns. For RuleFit, SMOTE and ROSE showed greater versatility in the tuning-parameter results. With ROSE, sensitivity varied across candidates, while specificity was fairly stable. SMOTE introduced a greater trade-off between sensitivity and specificity, although many of its candidates had low sensitivity. The number of SMOTE neighbors had little relationship with either statistic, but the areas under the ROC curve tended to be larger when more than a handful of neighbors were used. TabICL performed very poorly with SMOTE: its sensitivity was 8.3%, lower than the 26.3% obtained with the original training set. This is consistent with the boundary in <a href="#fig-myopia-subsampling" class="quarto-xref">Figure&nbsp;<span>21.10</span></a>, where TabICL overfits to the clusters of synthetic data points.</p>
+<p>The two synthetic methods showed different patterns. For RuleFit, SMOTE and ROSE showed greater versatility in the tuning-parameter results. With ROSE, sensitivity varied across candidates, while specificity was fairly stable. SMOTE introduced a greater trade-off between sensitivity and specificity, although many of its candidates had low sensitivity. The number of SMOTE neighbors had little relationship with either statistic, but the areas under the ROC curve tended to be larger when more than a handful of neighbors were used. TabICL performed very poorly with SMOTE: its best sensitivity was 12.3%, lower than the 26.3% obtained with the original training set. Tuning the number of neighbors did not resolve this. Sensitivity increased only slightly with more neighbors, unlike the two-predictor example in <a href="#fig-myopia-subsampling" class="quarto-xref">Figure&nbsp;<span>21.10</span></a>, where using all of the neighbors produced a much simpler class boundary. This suggests that, when all of the predictors are used, the synthetic data remain concentrated around the original events and TabICL overfits to them.</p>
 <p>The bottom panel of <a href="#fig-myopia-sampling" class="quarto-xref">Figure&nbsp;<span>21.13</span></a> shows that when sensitivity improves with these tools, Brier scores can increase accordingly. The results show that high sensitivity often raises the Brier score to levels indicating a significant lack of calibration in predicted probability estimates (since, as we’ll see below, the ROC AUC values are similar). This is deliberate; rebalancing aims to achieve parity across class frequencies. This enables the model to increase the likelihood of identifying events in the data. The consequence is that our class probability distributions are biased toward overestimating the probability of an event. However, when assessing the model, we use unbalanced data, and the increased probability of an event does not align with the true event rate (as seen outside the balanced training set<a href="#fn12" class="footnote-ref" id="fnref12" role="doc-noteref"><sup>12</sup></a>).</p>
 <p>It is worth noting that we could also optimize the threshold to further fine-tune sensitivity and specificity. Unlike the analysis in the previous section, the custom thresholds are much less likely to be excessively small (or large). However, if this is required, we are probably better off using unsampled training sets or cost-sensitive learning (as shown in the next section).</p>
-<p>These tools affect hard-class prediction metrics, such as sensitivity and specificity. <a href="#fig-myopia-sampling" class="quarto-xref">Figure&nbsp;<span>21.13</span></a> indicates poor calibration, meaning probability estimates do not reflect the rate at which events occur. However, the probabilities may still help discriminate between classes at some threshold. For the four sampling methods used on these data, their ROC AUC values for the best RuleFit models ranged from 0.841 to 0.865. The range for TabICL was 0.696 to 0.867. Are these better or worse than the models developed in <a href="#sec-imbalance-acceptance" class="quarto-xref"><span>Section 21.4</span></a>? Using the bootstrap techniques in <a href="comparing-models.html#sec-compare-holdout" class="quarto-xref"><span>Section 14.2</span></a>, we linked the predictions by row for all of these models, created 2,000 bootstrap samples, and then computed the difference in the area under the ROC curves. To make the comparison fair, each RuleFit model is represented by the candidate with the largest resampled ROC AUC. For the original training set, this is a different candidate than the one chosen using the Brier score in <a href="#sec-imbalance-acceptance" class="quarto-xref"><span>Section 21.4</span></a>. <a href="#fig-myopia-sampling-comparison" class="quarto-xref">Figure&nbsp;<span>21.14</span></a> shows the results. For these data, there appears to be no improvement in ROC AUCs with subsampling and synthesis tools. For RuleFit, SMOTE and ROSE had AUC values similar to those of simply using the training set as is (their intervals include zero), while downsampling and Near Miss were worse. TabICL was more sensitive to changes in the training set: only downsampling had an interval that included zero, while SMOTE, ROSE, and Near Miss had worse AUC values.</p>
+<p>These tools affect hard-class prediction metrics, such as sensitivity and specificity. <a href="#fig-myopia-sampling" class="quarto-xref">Figure&nbsp;<span>21.13</span></a> indicates poor calibration, meaning probability estimates do not reflect the rate at which events occur. However, the probabilities may still help discriminate between classes at some threshold. For the four sampling methods used on these data, their ROC AUC values for the best RuleFit models ranged from 0.841 to 0.865. The range for TabICL was 0.765 to 0.867. Are these better or worse than the models developed in <a href="#sec-imbalance-acceptance" class="quarto-xref"><span>Section 21.4</span></a>? Using the bootstrap techniques in <a href="comparing-models.html#sec-compare-holdout" class="quarto-xref"><span>Section 14.2</span></a>, we linked the predictions by row for all of these models, created 2,000 bootstrap samples, and then computed the difference in the area under the ROC curves. To make the comparison fair, each RuleFit model is represented by the candidate with the largest resampled ROC AUC. For the original training set, this is a different candidate than the one chosen using the Brier score in <a href="#sec-imbalance-acceptance" class="quarto-xref"><span>Section 21.4</span></a>. <a href="#fig-myopia-sampling-comparison" class="quarto-xref">Figure&nbsp;<span>21.14</span></a> shows the results. For these data, there appears to be no improvement in ROC AUCs with subsampling and synthesis tools. For RuleFit, SMOTE and ROSE had AUC values similar to those of simply using the training set as is (their intervals include zero), while downsampling and Near Miss were worse. TabICL was more sensitive to changes in the training set: only downsampling had an interval that included zero, while SMOTE, ROSE, and Near Miss had worse AUC values.</p>
 <div class="cell" data-layout-align="center">
 <div class="cell-output-display">
 <div id="fig-myopia-sampling-comparison" class="quarto-float quarto-figure quarto-figure-center anchored" data-fig-align="center">
@@ -3123,11 +3130,13 @@ cost_i = \sum_{k=1}^C y_{ik}\sum_{j=1}^C \hat{p}_{ij}\,\mathbb{c}_{j|k}
 <p>In other words, the costs in the column for the true class are weighted by the estimated probabilities of each class. Let’s say that <span class="math inline">C=3</span> and the cost matrix is</p>
 <p><span class="math display">
 \mathbb{C} =
+\overbrace{
 \begin{bmatrix}
 0.00 &amp; 1.00 &amp; 3.00 \\
 0.50 &amp; 0.00 &amp; 2.00 \\
 0.25 &amp; 0.75 &amp; 0.00
 \end{bmatrix}
+}^{\text{True Classes}}
 </span></p>
 <p>where the true values are in the columns, and the predicted class levels are in the rows. For example, the cost of predicting a data point that is Class 3 as Class 1 is <span class="math inline">\mathbb{c}_{1|3} = 3.00</span>. Here are some examples of probabilities and their individual costs:</p>
 <div class="cell" data-layout-align="center">
@@ -3767,6 +3776,9 @@ Chawla, N, A Lazarevic, L Hall, and K Bowyer. 2003. <span>“<a href="https://sc
 <div id="ref-chen2004using" class="csl-entry" role="listitem">
 Chen, C, A Liaw, and L Breiman. 2004. <span>“<a href="https://scholar.google.com/scholar?hl=en&amp;as_sdt=0%2C7&amp;q=Using+random+forest+to+learn+imbalanced+data&amp;as_ylo=2004&amp;as_yhi=2004&amp;btnG=">Using Random Forest to Learn Imbalanced Data</a>.”</span> <em>University of California Berkeley Technical Report</em>.
 </div>
+<div id="ref-dalpozzolo2015calibrating" class="csl-entry" role="listitem">
+Dal Pozzolo, A., O. Caelen, R. Johnson, and G. Bontempi. 2015. <span>“<a href="https://scholar.google.com/scholar?hl=en&amp;as_sdt=0%2C7&amp;q=Calibrating+Probability+with+Undersampling+for+Unbalanced+Classification&amp;as_ylo=2015&amp;as_yhi=2015&amp;btnG=">Calibrating Probability with Undersampling for Unbalanced Classification</a>.”</span> In <em>2015 IEEE Symposium Series on Computational Intelligence (SSCI)</em>, 159–66.
+</div>
 <div id="ref-elkan2001foundations" class="csl-entry" role="listitem">
 Elkan, C. 2001. <span>“<a href="https://scholar.google.com/scholar?hl=en&amp;as_sdt=0%2C7&amp;q=The+foundations+of+cost+sensitive+learning&amp;as_ylo=2001&amp;as_yhi=2001&amp;btnG=">The Foundations of Cost-Sensitive Learning</a>.”</span> In <em>Proceedings of the Seventeenth International Joint Conference on Artificial Intelligence</em>, 973–78.
 </div>
@@ -3782,8 +3794,17 @@ Gupta, S. 2011. <span>“<a href="https://scholar.google.com/scholar?hl=en&amp;a
 <div id="ref-han2005borderline" class="csl-entry" role="listitem">
 Han, H, WY Wang, and BH Mao. 2005. <span>“<a href="https://scholar.google.com/scholar?hl=en&amp;as_sdt=0%2C7&amp;q=Borderline+SMOTE+a+new+over+sampling+method+in+imbalanced+data+sets+learning&amp;as_ylo=2005&amp;as_yhi=2005&amp;btnG=">Borderline-SMOTE: A New over-Sampling Method in Imbalanced Data Sets Learning</a>.”</span> In <em>International Conference on Intelligent Computing</em>, 878–87. Springer.
 </div>
+<div id="ref-he2014practical" class="csl-entry" role="listitem">
+He, X., J. Pan, O. Jin, T. Xu, B. Liu, T. Xu, Y. Shi, et al. 2014. <span>“<a href="https://scholar.google.com/scholar?hl=en&amp;as_sdt=0%2C7&amp;q=Practical+Lessons+from+Predicting+Clicks+on+Ads+at+Facebook+&amp;as_ylo=2014&amp;as_yhi=2014&amp;btnG=">Practical Lessons from Predicting Clicks on Ads at <span>Facebook</span></a>.”</span> In <em>International Workshop on Data Mining for Online Advertising (ADKDD)</em>, 5:1–9.
+</div>
 <div id="ref-hosmer2013applied" class="csl-entry" role="listitem">
 Hosmer, D, S Lemeshow, and R Sturdivant. 2013. <em>Applied Logistic Regression</em>. John Wiley &amp; Sons.
+</div>
+<div id="ref-jigsaw2018toxic" class="csl-entry" role="listitem">
+Jigsaw/Conversation AI. 2018. <span>“<a href="https://scholar.google.com/scholar?hl=en&amp;as_sdt=0%2C7&amp;q=Toxic+Comment+Classification+Challenge&amp;as_ylo=2018&amp;as_yhi=2018&amp;btnG=">Toxic Comment Classification Challenge</a>.”</span> Kaggle competition. <a href="https://www.kaggle.com/c/jigsaw-toxic-comment-classification-challenge">https://www.kaggle.com/c/jigsaw-toxic-comment-classification-challenge</a>.
+</div>
+<div id="ref-kubat1998machine" class="csl-entry" role="listitem">
+Kubat, M., R. Holte, and S. Matwin. 1998. <span>“<a href="https://scholar.google.com/scholar?hl=en&amp;as_sdt=0%2C7&amp;q=Machine+Learning+for+the+Detection+of+Oil+Spills+in+Satellite+Radar+Images&amp;as_ylo=1998&amp;as_yhi=1998&amp;btnG=">Machine Learning for the Detection of Oil Spills in Satellite Radar Images</a>.”</span> <em>Machine Learning</em> 30 (2–3): 195–215.
 </div>
 <div id="ref-kubat1997addressing" class="csl-entry" role="listitem">
 Kubat, M, and S Matwin. 1997. <span>“<a href="https://scholar.google.com/scholar?hl=en&amp;as_sdt=0%2C7&amp;q=Addressing+the+curse+of+imbalanced+training+sets+O+ne+sided+selection&amp;as_ylo=1997&amp;as_yhi=1997&amp;btnG=">Addressing the Curse of Imbalanced Training Sets: <span>O</span>ne-Sided Selection</a>.”</span> In <em>Proceedings of the 14th International Conference on Machine Learning</em>, 179–86.
@@ -3814,6 +3835,9 @@ Montori Vand Guyatt, G. 2001. <span>“<a href="https://scholar.google.com/schol
 </div>
 <div id="ref-pirmohamed2013drug" class="csl-entry" role="listitem">
 Pirmohamed, M. 2013. <span>“<a href="https://scholar.google.com/scholar?hl=en&amp;as_sdt=0%2C7&amp;q=Drug+grapefruit+juice+interactions&amp;as_ylo=2013&amp;as_yhi=2013&amp;btnG=">Drug-Grapefruit Juice Interactions</a>.”</span> <em>Bmj</em>. British Medical Journal Publishing Group.
+</div>
+<div id="ref-sharafaldin2018toward" class="csl-entry" role="listitem">
+Sharafaldin, I., A. Lashkari, and A. Ghorbani. 2018. <span>“<a href="https://scholar.google.com/scholar?hl=en&amp;as_sdt=0%2C7&amp;q=Toward+Generating+a+New+Intrusion+Detection+Dataset+and+Intrusion+Traffic+Characterization&amp;as_ylo=2018&amp;as_yhi=2018&amp;btnG=">Toward Generating a New Intrusion Detection Dataset and Intrusion Traffic Characterization</a>.”</span> In <em>Proceedings of the 4th International Conference on Information Systems Security and Privacy (ICISSP)</em>, 108–16.
 </div>
 <div id="ref-ting1998inducing" class="csl-entry" role="listitem">
 Ting, KM. 1998. <span>“<a href="https://scholar.google.com/scholar?hl=en&amp;as_sdt=0%2C7&amp;q=Inducing+cost+sensitive+trees+via+instance+weighting&amp;as_ylo=1998&amp;as_yhi=1998&amp;btnG=">Inducing Cost-Sensitive Trees via Instance Weighting</a>.”</span> In <em>European Symposium on Principles of Data Mining and Knowledge Discovery</em>, 139–47. Springer.
